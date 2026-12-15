@@ -1598,6 +1598,9 @@ def _print_result(data: Any, as_json: bool) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", dest="json", action="store_true", default=argparse.SUPPRESS, help="Output structured JSON")
+
     parser = argparse.ArgumentParser(
         prog="mem.py",
         description="muse-memory-vault: Persistent long-term memory CLI for Meta Muse.",
@@ -1611,14 +1614,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow storing vault in a temporary directory (for testing only)",
     )
-    parser.add_argument("--json", action="store_true", help="Output structured JSON")
+    parser.add_argument("--json", dest="json", action="store_true", default=False, help="Output structured JSON")
 
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_init = sub.add_parser("init", help="Initialize persistent memory vault")
+    p_init = sub.add_parser("init", parents=[common], help="Initialize persistent memory vault")
     p_init.add_argument("--no-sync-native", action="store_true", help="Do not sync index block into ~/MEMORY.md")
 
-    p_add = sub.add_parser("add", help="Store a new long-term memory card")
+    p_add = sub.add_parser("add", parents=[common], help="Store a new long-term memory card")
     p_add.add_argument("--type", required=True, choices=VALID_TYPES)
     p_add.add_argument("--title", required=True)
     p_add.add_argument("--content", required=True, help="Memory content, or '-' to read from stdin")
@@ -1633,7 +1636,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_add.add_argument("--allow-sensitive", action="store_true", help="Bypass secret-pattern guard (use carefully)")
     p_add.add_argument("--sync-native", action="store_true", help="Force immediate sync to ~/MEMORY.md")
 
-    p_search = sub.add_parser("search", help="Hybrid CJK+Latin ranked search across memories")
+    p_search = sub.add_parser("search", parents=[common], help="Hybrid CJK+Latin ranked search across memories")
     p_search.add_argument("query", help="Search keywords or natural-language phrase")
     p_search.add_argument("--type", choices=VALID_TYPES, default=None)
     p_search.add_argument("--tag", default=None)
@@ -1641,18 +1644,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_search.add_argument("--top", type=int, default=8)
     p_search.add_argument("--no-touch", action="store_true", help="Do not increment access_count")
 
-    p_get = sub.add_parser("get", help="Read full details of one memory card by ID")
+    p_get = sub.add_parser("get", parents=[common], help="Read full details of one memory card by ID")
     p_get.add_argument("id")
     p_get.add_argument("--no-touch", action="store_true")
 
-    p_list = sub.add_parser("list", help="List memory cards")
+    p_list = sub.add_parser("list", parents=[common], help="List memory cards")
     p_list.add_argument("--type", choices=VALID_TYPES, default=None)
     p_list.add_argument("--status", choices=(*VALID_STATUSES, "all"), default="active")
     p_list.add_argument("--tag", default=None)
     p_list.add_argument("--pinned", action="store_true")
     p_list.add_argument("--limit", type=int, default=30)
 
-    p_upd = sub.add_parser("update", help="Update an existing memory card in place")
+    p_upd = sub.add_parser("update", parents=[common], help="Update an existing memory card in place")
     p_upd.add_argument("id")
     p_upd.add_argument("--title", default=None)
     p_upd.add_argument("--content", default=None)
@@ -1665,7 +1668,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_upd.add_argument("--allow-sensitive", action="store_true")
     p_upd.add_argument("--sync-native", action="store_true")
 
-    p_sup = sub.add_parser("supersede", help="Replace an outdated memory while preserving audit history")
+    p_sup = sub.add_parser("supersede", parents=[common], help="Replace an outdated memory while preserving audit history")
     p_sup.add_argument("old_id")
     p_sup.add_argument("--title", default="")
     p_sup.add_argument("--content", required=True)
@@ -1676,33 +1679,33 @@ def build_parser() -> argparse.ArgumentParser:
     p_sup.add_argument("--source", default="user-chat")
     p_sup.add_argument("--allow-sensitive", action="store_true")
 
-    p_forget = sub.add_parser("forget", help="Archive or permanently purge a memory")
+    p_forget = sub.add_parser("forget", parents=[common], help="Archive or permanently purge a memory")
     p_forget.add_argument("id")
     p_forget.add_argument("--mode", choices=("archive", "purge"), default="archive")
     p_forget.add_argument("--no-sync-native", action="store_true")
 
-    p_journal = sub.add_parser("journal", help="Append or read lightweight monthly event journal")
+    p_journal = sub.add_parser("journal", parents=[common], help="Append or read lightweight monthly event journal")
     p_journal.add_argument("note", nargs="?", default=None, help="Event note to append (omit to read recent entries)")
     p_journal.add_argument("--lines", type=int, default=20, help="Lines to show when reading journal")
     p_journal.add_argument("--allow-sensitive", action="store_true")
 
-    p_cons = sub.add_parser("consolidate", help="Refresh L0_CORE.md, sync ~/MEMORY.md, find duplicates & stale memories")
+    p_cons = sub.add_parser("consolidate", parents=[common], help="Refresh L0_CORE.md, sync ~/MEMORY.md, find duplicates & stale memories")
     p_cons.add_argument("--stale-days", type=int, default=90)
     p_cons.add_argument("--apply-archive", action="store_true", help="Automatically archive stale low-importance memories")
     p_cons.add_argument("--no-sync-native", action="store_true")
 
-    p_bak = sub.add_parser("backup", help="Create a SHA-256 verified .tar.gz snapshot of all Markdown memories")
+    p_bak = sub.add_parser("backup", parents=[common], help="Create a SHA-256 verified .tar.gz snapshot of all Markdown memories")
     p_bak.add_argument("--out", type=Path, default=None, help="Custom output .tar.gz file path")
 
-    p_res = sub.add_parser("restore", help="Verify and restore memories from a .tar.gz snapshot")
+    p_res = sub.add_parser("restore", parents=[common], help="Verify and restore memories from a .tar.gz snapshot")
     p_res.add_argument("archive", type=Path)
     p_res.add_argument("--strategy", choices=("merge", "replace"), default="merge")
     p_res.add_argument("--no-sync-native", action="store_true")
 
-    sub.add_parser("unsync-native", help="Cleanly remove the auto-synced block from ~/MEMORY.md")
-    sub.add_parser("rebuild", help="Rebuild SQLite FTS5 index from Markdown cards")
-    sub.add_parser("stats", help="Show vault statistics")
-    sub.add_parser("doctor", help="Check persistence path, SQLite FTS5, index sync, and native MEMORY.md")
+    sub.add_parser("unsync-native", parents=[common], help="Cleanly remove the auto-synced block from ~/MEMORY.md")
+    sub.add_parser("rebuild", parents=[common], help="Rebuild SQLite FTS5 index from Markdown cards")
+    sub.add_parser("stats", parents=[common], help="Show vault statistics")
+    sub.add_parser("doctor", parents=[common], help="Check persistence path, SQLite FTS5, index sync, and native MEMORY.md")
 
     return parser
 
